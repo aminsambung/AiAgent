@@ -1,10 +1,13 @@
 package com.aminsambung.nanostudio
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
@@ -13,7 +16,7 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import kotlinx.coroutines.CoroutineScope
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,6 +27,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
@@ -55,19 +60,40 @@ class MainActivity : AppCompatActivity() {
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+    // Launcher pilih gambar
+    private val pickImageLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
         uri?.let {
-            // Batasi ukuran maksimal ke 800px agar aman dari payload limit & Out of Memory
-            val bmp = decodeAndResizeBitmap(it, 800)
-            if (activePickSlot == 1) {
-                bitmapRef1 = bmp
-                ivRef1.setImageBitmap(bmp)
-                Toast.makeText(this, "Gambar 1 dimuat", Toast.LENGTH_SHORT).show()
-            } else {
-                bitmapRef2 = bmp
-                ivRef2.setImageBitmap(bmp)
-                Toast.makeText(this, "Gambar 2 dimuat", Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch(Dispatchers.IO) {
+                val bmp = decodeAndResizeBitmap(it, 800)
+                withContext(Dispatchers.Main) {
+                    if (bmp != null) {
+                        if (activePickSlot == 1) {
+                            bitmapRef1 = bmp
+                            ivRef1.setImageBitmap(bmp)
+                            Toast.makeText(this@MainActivity, "Gambar 1 dimuat", Toast.LENGTH_SHORT).show()
+                        } else {
+                            bitmapRef2 = bmp
+                            ivRef2.setImageBitmap(bmp)
+                            Toast.makeText(this@MainActivity, "Gambar 2 dimuat", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(this@MainActivity, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
+        }
+    }
+
+    // Launcher minta izin simpan (API < 29)
+    private val requestStoragePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            resultBitmap?.let { saveBitmapToGallery(it) }
+        } else {
+            Toast.makeText(this, "Izin diperlukan untuk menyimpan gambar", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -82,13 +108,8 @@ class MainActivity : AppCompatActivity() {
         ivRef2 = findViewById(R.id.ivRef2)
         btnPick1 = findViewById(R.id.btnPick1)
         btnPick2 = findViewById(R.id.btnPick2)
-        
-        // Inisialisasi Tombol Reset (Pastikan tambahkan button reset di XML jika diperlukan, atau buat dinamis)
-        // Jika belum ada di XML, Anda bisa menambahkan 2 Button kecil di bawah ImageView referensi.
-        // Contoh deklarasi ID jika ditambahkan di XML: btnReset1 dan btnReset2
         btnReset1 = findViewById(R.id.btnReset1)
         btnReset2 = findViewById(R.id.btnReset2)
-
         etPrompt = findViewById(R.id.etPrompt)
         btnGenerate = findViewById(R.id.btnGenerate)
         progressBar = findViewById(R.id.progressBar)
@@ -111,7 +132,8 @@ class MainActivity : AppCompatActivity() {
             "3. Pindah Pakaian (Virtual Try-On)",
             "4. Custom Aset / Properti"
         )
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
+        val adapter = ArrayAdapter(this, R.layout.spinner_item, modes)
+        adapter.setDropDownViewResource(R.layout.spinner_item)
         spinnerMode.adapter = adapter
 
         btnPick1.setOnClickListener {
@@ -146,7 +168,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSaveResult.setOnClickListener {
-            resultBitmap?.let { saveBitmapToGallery(it) }
+            val bmp = resultBitmap ?: return@setOnClickListener
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+                checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            ) {
+                saveBitmapToGallery(bmp)
+            } else {
+                requestStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
         }
     }
 
@@ -174,7 +203,7 @@ class MainActivity : AppCompatActivity() {
         btnSaveResult.visibility = View.GONE
         tvStatus.text = "Status: Memproses dengan Nano Banana (gemini-2.5-flash-image)..."
 
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=$apiKey"
 
@@ -204,7 +233,7 @@ class MainActivity : AppCompatActivity() {
 
                 val contentsObj = JSONObject().put("parts", partsArray)
                 val generationConfig = JSONObject()
-                    .put("responseModalities", JSONArray().put("IMAGE"))
+                    .put("responseModalities", JSONArray().put("TEXT").put("IMAGE"))
 
                 val requestBodyJson = JSONObject()
                     .put("contents", JSONArray().put(contentsObj))
@@ -219,15 +248,26 @@ class MainActivity : AppCompatActivity() {
                 val responseBody = response.body?.string() ?: ""
 
                 if (!response.isSuccessful) {
-                    throw Exception("HTTP ${response.code}: $responseBody")
+                    throw Exception("HTTP ${response.code}: ${responseBody.take(300)}")
                 }
 
                 val jsonResponse = JSONObject(responseBody)
-                val candidates = jsonResponse.getJSONArray("candidates")
-                val content = candidates.getJSONObject(0).getJSONObject("content")
-                val parts = content.getJSONArray("parts")
+                val candidates = jsonResponse.optJSONArray("candidates")
+                    ?: throw Exception("Respons tidak berisi 'candidates'. Cek API key / model.")
+
+                if (candidates.length() == 0) {
+                    throw Exception("Candidates kosong. Mungkin prompt diblokir safety filter.")
+                }
+
+                val content = candidates.getJSONObject(0).optJSONObject("content")
+                    ?: throw Exception("Tidak ada 'content' di respons.")
+
+                val parts = content.optJSONArray("parts")
+                    ?: throw Exception("Tidak ada 'parts' di respons.")
 
                 var extractedBitmap: Bitmap? = null
+                var textMessage: String? = null
+
                 for (i in 0 until parts.length()) {
                     val part = parts.getJSONObject(i)
                     if (part.has("inlineData")) {
@@ -235,6 +275,8 @@ class MainActivity : AppCompatActivity() {
                         val imageBytes = Base64.decode(base64Image, Base64.DEFAULT)
                         extractedBitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
                         break
+                    } else if (part.has("text")) {
+                        textMessage = part.getString("text")
                     }
                 }
 
@@ -246,11 +288,19 @@ class MainActivity : AppCompatActivity() {
                         ivResult.setImageBitmap(extractedBitmap)
                         btnSaveResult.visibility = View.VISIBLE
                         tvStatus.text = "Status: Berhasil dibuat!"
+                    } else if (!textMessage.isNullOrBlank()) {
+                        tvStatus.text = "Status: Model membalas teks (bukan gambar): ${textMessage.take(150)}"
                     } else {
                         tvStatus.text = "Status: Model tidak mengembalikan gambar. Cek prompt Anda."
                     }
                 }
 
+            } catch (e: OutOfMemoryError) {
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    btnGenerate.isEnabled = true
+                    tvStatus.text = "Error: Memori tidak cukup. Coba gambar yang lebih kecil."
+                }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     progressBar.visibility = View.GONE
@@ -262,42 +312,117 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun decodeAndResizeBitmap(uri: Uri, maxDimension: Int): Bitmap? {
-        val inputStream = contentResolver.openInputStream(uri) ?: return null
-        val original = BitmapFactory.decodeStream(inputStream)
-        inputStream.close()
-        if (original == null) return null
+        return try {
+            // 1. Baca dimensi dulu tanpa decode penuh (hindari OOM)
+            val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, boundsOptions)
+            } ?: return null
 
-        val ratio = Math.min(
-            maxDimension.toDouble() / original.width,
-            maxDimension.toDouble() / original.height
-        )
-        if (ratio >= 1.0) return original
+            if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) return null
 
-        val width = (original.width * ratio).toInt()
-        val height = (original.height * ratio).toInt()
-        return Bitmap.createScaledBitmap(original, width, height, true)
+            // 2. Hitung inSampleSize
+            var sampleSize = 1
+            while (boundsOptions.outWidth / sampleSize > maxDimension * 2 ||
+                boundsOptions.outHeight / sampleSize > maxDimension * 2
+            ) {
+                sampleSize *= 2
+            }
+
+            // 3. Decode dengan sampleSize
+            val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bitmap = contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, decodeOptions)
+            } ?: return null
+
+            // 4. Resize final ke maxDimension
+            val ratio = minOf(
+                maxDimension.toFloat() / bitmap.width,
+                maxDimension.toFloat() / bitmap.height
+            )
+            if (ratio >= 1f) bitmap
+            else Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * ratio).toInt(),
+                (bitmap.height * ratio).toInt(),
+                true
+            )
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun bitmapToBase64(bitmap: Bitmap): String {
         val outputStream = ByteArrayOutputStream()
-        // Kompresi JPEG ke 70% agar ukuran byte aman dan tidak boros kuota request API
         bitmap.compress(Bitmap.CompressFormat.JPEG, 70, outputStream)
+
+        // Validasi ukuran, kompres ulang jika > 1.5 MB
+        if (outputStream.size() > 1_500_000) {
+            outputStream.reset()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 50, outputStream)
+        }
+
         return Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
     }
 
     private fun saveBitmapToGallery(bitmap: Bitmap) {
-        val filename = "NanoStudio_${System.currentTimeMillis()}.jpg"
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/NanoStudioAI")
-        }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        uri?.let {
-            contentResolver.openOutputStream(it)?.use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val filename = "NanoStudio_${System.currentTimeMillis()}.jpg"
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // Android 10+ : pakai RELATIVE_PATH (tanpa izin)
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(
+                            MediaStore.Images.Media.RELATIVE_PATH,
+                            Environment.DIRECTORY_PICTURES + "/NanoStudioAI"
+                        )
+                    }
+                    val uri = contentResolver.insert(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+                    )
+                    uri?.let {
+                        contentResolver.openOutputStream(it)?.use { out ->
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                        }
+                    }
+                } else {
+                    // Android 8-9 : simpan manual
+                    val dir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                        "NanoStudioAI"
+                    )
+                    if (!dir.exists()) dir.mkdirs()
+                    val file = File(dir, filename)
+                    FileOutputStream(file).use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                    }
+                    // Daftarkan ke MediaStore agar muncul di galeri
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DATA, file.absolutePath)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    }
+                    contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                }
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Gambar disimpan ke Galeri/NanoStudioAI",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Gagal simpan: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
-            Toast.makeText(this, "Gambar disimpan ke Galeri/NanoStudioAI", Toast.LENGTH_SHORT).show()
         }
     }
 }
