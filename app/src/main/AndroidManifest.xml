@@ -1,19 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.aminsambung.nanostudio">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Izin akses internet wajib untuk komunikasi dengan API Google AI -->
+    <!-- Izin akses internet untuk komunikasi dengan API Google AI -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-    android:maxSdkVersion="28" />
-    
+
+    <!-- Izin simpan galeri untuk Android 8-9 (API 26-28) -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="NanoStudio AI"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
-        
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
