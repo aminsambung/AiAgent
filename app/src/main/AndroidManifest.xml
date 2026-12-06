@@ -5,7 +5,9 @@
     <!-- Izin akses internet wajib untuk komunikasi dengan API Google AI -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+    android:maxSdkVersion="28" />
+    
     <application
         android:allowBackup="true"
         android:label="NanoStudio AI"
