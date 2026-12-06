@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#121212"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Judul Aplikasi -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="NanoStudio AI (Gemini Image)"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Input API Key & Tombol Simpan -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <EditText
+                android:id="@+id/etApiKey"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="#1E1E1E"
+                android:hint="Tempel Google AI Studio API Key"
+                android:inputType="textPassword"
+                android:paddingHorizontal="12dp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#888888"
+                android:textSize="14sp"/>
+
+            <Button
+                android:id="@+id/btnSaveKey"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:backgroundTint="#2E7D32"
+                android:text="Simpan"
+                android:textColor="#FFFFFF"/>
+        </LinearLayout>
+
+        <!-- Pilihan Mode AI -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Mode Generasi:"
+            android:textColor="#BBBBBB"
+            android:textSize="13sp"
+            android:layout_marginBottom="4dp"/>
+
+        <Spinner
+            android:id="@+id/spinnerMode"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="#1E1E1E"
+            android:paddingHorizontal="8dp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Area Upload Gambar Referensi (Slot 1 & Slot 2) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <!-- Slot Gambar 1 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginEnd="6dp">
+
+                <ImageView
+                    android:id="@+id/ivRef1"
+                    android:layout_width="match_parent"
+                    android:layout_height="120dp"
+                    android:background="#1E1E1E"
+                    android:scaleType="centerCrop"
+                    android:src="@android:drawable/ic_menu_gallery"/>
+
+                <Button
+                    android:id="@+id/btnPick1"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="4dp"
+                    text="Pilih 1"
+                    android:text="Pilih Gambar 1"
+                    android:textSize="11sp"
+                    android:backgroundTint="#333333"
+                    android:textColor="#FFFFFF"/>
+
+                <Button
+                    android:id="@+id/btnReset1"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="2dp"
+                    android:text="Hapus"
+                    android:textSize="10sp"
+                    android:backgroundTint="#552222"
+                    android:textColor="#FFFFFF"/>
+            </LinearLayout>
+
+            <!-- Slot Gambar 2 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="6dp">
+
+                <ImageView
+                    android:id="@+id/ivRef2"
+                    android:layout_width="match_parent"
+                    android:layout_height="120dp"
+                    android:background="#1E1E1E"
+                    android:scaleType="centerCrop"
+                    android:src="@android:drawable/ic_menu_gallery"/>
+
+                <Button
+                    android:id="@+id/btnPick2"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="4dp"
+                    android:text="Pilih Gambar 2"
+                    android:textSize="11sp"
+                    android:backgroundTint="#333333"
+                    android:textColor="#FFFFFF"/>
+
+                <Button
+                    android:id="@+id/btnReset2"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="2dp"
+                    android:text="Hapus"
+                    android:textSize="10sp"
+                    android:backgroundTint="#552222"
+                    android:textColor="#FFFFFF"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Kolom Prompt Teks Tambahan -->
+        <EditText
+            android:id="@+id/etPrompt"
+            android:layout_width="match_parent"
+            android:layout_height="100dp"
+            android:background="#1E1E1E"
+            android:gravity="top|start"
+            android:hint="Tulis instruksi detail (misal: Ganti pakaian subjek, ubah latar belakang, dll)..."
+            android:padding="12dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#888888"
+            android:textSize="14sp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Tombol Eksekusi Generate -->
+        <Button
+            android:id="@+id/btnGenerate"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:backgroundTint="#1976D2"
+            android:text="GENERATE GAMBAR"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Progress Bar & Status -->
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone"
+            android:layout_marginBottom="8dp"/>
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Status: Siap"
+            android:textColor="#AAAAAA"
+            android:textSize="12sp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Hasil Gambar Generasi AI -->
+        <ImageView
+            android:id="@+id/ivResult"
+            android:layout_width="match_parent"
+            android:layout_height="360dp"
+            android:background="#1E1E1E"
+            android:scaleType="fitCenter"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Tombol Simpan ke Galeri HP -->
+        <Button
+            android:id="@+id/btnSaveResult"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:backgroundTint="#00796B"
+            android:text="SIMPAN KE GALERI"
+            android:textColor="#FFFFFF"
+            android:visibility="gone"
+            android:layout_marginBottom="24dp"/>
+
+    </LinearLayout>
+</ScrollView>
